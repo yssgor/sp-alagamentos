@@ -22,9 +22,10 @@ O CGE mostra os pontos de alagamento do dia, mas não há uma base histórica f�
 | Fonte | O que traz | Acesso | Status |
 |---|---|---|---|
 | [CGE — página de alagamentos](https://www.cgesp.org/v3/alagamentos.jsp) | Pontos ativos/inativos, transitáveis/intransitáveis, por data | Página HTML, sem API; consulta por data via `?dataBusca=DD/MM/AAAA` | **Verificado:** histórico desde pelo menos 2005; campos e robots em [docs/fontes/cge.md](docs/fontes/cge.md). O RSS é de notícias, não de pontos |
-| [CEMADEN — PED](https://plataforma-clima-ambiente-readthedocs.readthedocs.io/en/latest/cemaden_data.html) | Chuva por pluviômetro (horária e diária), série processada 2013–2024 + tempo real | Cadastro com login; token temporário; 12 req/min; CSV por estação | Verificado na documentação. Citar "DATA FROM THE CEMADEN/MCTIC OBSERVATIONAL NETWORK" |
+| [CEMADEN — PED](https://ped.cemaden.gov.br/) ([documentação](https://plataforma-clima-ambiente-readthedocs.readthedocs.io/en/latest/cemaden_data.html)) | Chuva por pluviômetro (horária e diária), série processada 2013–2024 + tempo real | Cadastro com login em https://ped.cemaden.gov.br/; token temporário; 12 req/min; CSV por estação; conta inativa por 1 ano é removida | **Cadastro pendente.** Citar "DATA FROM THE CEMADEN/MCTIC OBSERVATIONAL NETWORK" |
 | Estações do próprio CGE | Chuva medida pela rede do CGE | A investigar | A confirmar |
-| GeoSampa | Limites de subprefeituras/distritos, rios e córregos | Download | A confirmar quais camadas |
+| GeoSampa — Logradouro, Subprefeitura, Distrito | Eixos de rua (218.294 trechos, com faixa de numeração), 32 subprefeituras, 96 distritos | Download manual em https://novogeosampa.prefeitura.sp.gov.br/ (GPKG), em `data/ref/geosampa/` | Baixado em 11/11/2026 — ver [docs/fontes/geosampa.md](docs/fontes/geosampa.md) |
+| GeoSampa — Defesa Civil (Alagamento, Inundação) | Ocorrências do SIGRC/COMDEC com coordenada, data (sem horário), tipo e subprefeitura; ~7.300 alagamentos e ~5.300 inundações em 2013–2026 | "Série Histórica" na camada 3.04.2 Ocorrências, em `data/ref/defesa-civil/` | Baixado em 11/11/2026 — ver [docs/fontes/geosampa.md](docs/fontes/geosampa.md). Fonte diferente do CGE (pedidos de moradores, não monitoramento de vias); publicar só agregado |
 
 ## 4. Escopo
 
@@ -35,7 +36,7 @@ O CGE mostra os pontos de alagamento do dia, mas não há uma base histórica f�
 
 **Depois**
 - Cruzamento com chuva (CEMADEN): limiar de chuva por ponto.
-- Modelo de probabilidade de alagar dado a chuva das últimas horas, com backtesting público.
+- Modelo de risco de alagamento dado a chuva das últimas horas, com backtesting público (ver seção 6.1).
 - Cruzamento com o projeto de ônibus: quanto a chuva atrasa as linhas.
 - Artigos no site.
 
@@ -70,6 +71,29 @@ Onde roda o coletor (decisão pendente):
 | 5 | Modelo + artigo | Modelo com backtesting e artigo explicando | 2+ semanas |
 
 Estimativas em meio período. MVP (etapas 0–3): 3 a 4 semanas.
+
+### 6.1 Modelo de risco de alagamento (depois do notebook)
+
+Ideia registrada em 11/11/2026. Só começa depois da análise exploratória, que vai definir as variáveis.
+
+**Pergunta realista:** dado o quanto já choveu, qual o risco de alagar nesta região nas próximas horas?
+
+| Nível | Pergunta | Viabilidade |
+|---|---|---|
+| 1 | Vai alagar algum ponto nesta subprefeitura nas próximas horas, dada a chuva medida? | Realista — primeiro modelo |
+| 2 | Qual a chance de alagar neste ponto (os ~200 mais recorrentes)? | Médio — exige localizar os pontos e casar com o pluviômetro mais próximo |
+| 3 | Vai alagar amanhã, antes de chover? | Fora do escopo — depende de previsão do tempo; no máximo usar a previsão como entrada |
+
+**Dados:** alvo = ocorrências do CGE (têm horário de início; a Defesa Civil só tem a data). Entradas = chuva do CEMADEN por hora (acumulado de 1 h, 3 h e 24 h), horário, época do ano, histórico do lugar. Período comum: 2013 em diante.
+
+**Armadilhas a tratar:**
+1. **Viés de registro:** o CGE monitora sobretudo as avenidas; "não registrado" ≠ "não alagou".
+2. **Desequilíbrio:** a maioria das horas de chuva não tem alagamento; avaliar com precisão/revocação (PR-AUC) e calibração, nunca com acurácia.
+3. **Vazamento:** separar treino e teste por tempo (ex.: treino até 2021, teste 2022+), nunca por sorteio — o mesmo temporal não pode cair nos dois lados.
+4. **Cidade que muda:** piscinões e obras de drenagem alteram o comportamento ao longo dos anos.
+5. **Linha de base:** comparar com uma regra simples ("acima de X mm/h, alerta"); o modelo só vale se for claramente melhor.
+
+**Aviso no produto:** não é alerta oficial; link para o CGE e a Defesa Civil.
 
 ## 7. Riscos e mitigação
 

@@ -22,3 +22,6 @@ desktop.ini
 
 # clone local da branch dados (ver README)
 sp-alagamentos-dados/
+
+# mapas de referência baixados à mão do GeoSampa (grandes demais para o git; ver docs/fontes/geosampa.md)
+data/ref/
